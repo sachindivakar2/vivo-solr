@@ -1,0 +1,32 @@
+name: vivo-stack
+
+services:
+  solr:
+    image: vivoweb/vivo-solr:latest
+    container_name: vivo-solr
+    ports:
+      - "${SOLR_HOST_PORT:-8983}:8983"
+    # Use a named volume so we DON'T mask Solr's internal files with an empty host folder
+    volumes:
+      - solrdata:/var/solr
+
+  vivo:
+    image: vivoweb/vivo:latest
+    container_name: vivo-app
+    depends_on:
+      - solr
+    ports:
+      - "${VIVO_HOST_PORT:-8080}:8080"
+    environment:
+      # Make sure VIVO talks to Solr over the Docker network, not localhost
+      # We pass multiple likely property names via system properties to be safe across builds.
+      - CATALINA_OPTS=-Dvitro.local.solr.url=http://vivo-solr:8983 -Dvitro.local.solr.instance=vivocore -Dvitro.solr.hosturl=http://vivo-solr:8983 -Dvitro.solr.core=vivocore -Dsolr.serverurl=http://vivo-solr:8983/solr
+      - VIVO_TDB_FILE_MODE=${VIVO_TDB_FILE_MODE:-direct}
+      - VIVO_VERBOSE=${VIVO_VERBOSE:-no}
+    volumes:
+      # Named volume for VIVO home to persist configs; avoids Windows bind-mount quirks.
+      - vivohome:/usr/local/vivo/home
+
+volumes:
+  solrdata:
+  vivohome:
